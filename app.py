@@ -9,6 +9,7 @@ from pillow_heif import register_heif_opener
 register_heif_opener()  # adds HEIC/HEIF support
 
 MAX_FILE_MB = 25
+QUALITY = 85  # high quality at web-friendly sizes
 MAX_SIDE = 16_383              # WebP's own limit per side
 MAX_TOTAL_PIXELS = 50_000_000  # width x height x frames, to protect memory
 EXTENSIONS = ["jpg", "jpeg", "png", "gif", "bmp", "tif", "tiff",
@@ -49,11 +50,11 @@ def normalise(frame):
 
 
 @st.cache_data(show_spinner=False, max_entries=100)
-def to_webp(data, quality, lossless):
+def to_webp(data):
     out = io.BytesIO()
     with Image.open(io.BytesIO(data)) as img:
-        options = {"format": "WEBP", "quality": quality,
-                   "lossless": lossless, "method": 4}
+        options = {"format": "WEBP", "quality": QUALITY, "method": 6,
+                   "alpha_quality": 100}
         # CMYK/grey profiles don't match RGB output, so only keep RGB ones
         if img.mode in ("RGB", "RGBA") and img.info.get("icc_profile"):
             options["icc_profile"] = img.info["icc_profile"]
@@ -67,10 +68,21 @@ def to_webp(data, quality, lossless):
                 frames.append(frame.convert("RGBA"))
             frames[0].save(out, save_all=True, append_images=frames[1:],
                            duration=durations,
-                           loop=img.info.get("loop", 1), **options)
+                           loop=img.info.get("loop", 1), allow_mixed=True,
+                           **options)
         else:
             upright = ImageOps.exif_transpose(img)  # fix phone rotation
-            normalise(upright).save(out, **options)
+            picture = normalise(upright)
+            picture.save(out, **options)
+
+            # Logos, icons and screenshots can stay pixel-perfect if that
+            # also gives a smaller file
+            if img.format in ("PNG", "GIF", "BMP", "TIFF", "ICO"):
+                exact = io.BytesIO()
+                picture.save(exact, **{**options, "lossless": True,
+                                       "quality": 100})
+                if exact.tell() < out.tell():
+                    return exact.getvalue()
     return out.getvalue()
 
 
@@ -89,10 +101,7 @@ def size(n):
 
 st.set_page_config(page_title="WebPress", page_icon="🖼️")
 st.title("WebPress")
-st.write("Convert your images to WebP.")
-
-lossless = st.toggle("Lossless", help="Keeps exact pixels. Files are usually larger.")
-quality = st.slider("Compression effort" if lossless else "Quality", 1, 100, 80)
+st.write("High-quality WebP images for web apps, PWAs and static sites.")
 
 files = st.file_uploader("Drop your images here", type=EXTENSIONS,
                          accept_multiple_files=True,
@@ -111,7 +120,7 @@ if files:
             progress.progress(i / len(files), "Converting")
             continue
         try:
-            webp = to_webp(data, quality, lossless)
+            webp = to_webp(data)
             results.append((unique_name(file.name, used), len(data), webp))
         except Exception as e:
             st.error(f"Couldn't convert {file.name}: {e}")
