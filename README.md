@@ -5,7 +5,7 @@ A Streamlit app that batch-converts images to WebP.
 ## Features
 
 - Converts JPEG, PNG, GIF, BMP, TIFF, WebP, AVIF, HEIC/HEIF and ICO files
-- Lossy or lossless output, with an adjustable quality setting
+- Automatic high-quality settings for web apps, PWAs and static sites
 - Keeps transparency and animation, and corrects photo rotation
 - Downloads files one at a time or together as a ZIP
 
