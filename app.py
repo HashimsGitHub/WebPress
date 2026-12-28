@@ -103,13 +103,23 @@ st.set_page_config(page_title="WebPress", page_icon="🖼️")
 st.title("WebPress")
 st.write("High-quality WebP images for web apps, PWAs and static sites.")
 
+# A new key gives Streamlit a fresh, empty uploader
+st.session_state.setdefault("uploader_key", 0)
+
+
+def reset():
+    st.session_state.uploader_key += 1
+
+
 files = st.file_uploader("Drop your images here", type=EXTENSIONS,
                          accept_multiple_files=True,
-                         max_upload_size=MAX_FILE_MB)
+                         max_upload_size=MAX_FILE_MB,
+                         key=f"uploader_{st.session_state.uploader_key}")
 st.caption(f"JPEG, PNG, GIF, BMP, TIFF, WebP, AVIF, HEIC or ICO. "
            f"Up to {MAX_FILE_MB} MB each.")
 
 if files:
+    st.button("Reset", on_click=reset)
     results, used = [], set()
     progress = st.progress(0.0, "Converting")
     for i, file in enumerate(files, 1):
