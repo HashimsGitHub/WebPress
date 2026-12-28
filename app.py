@@ -132,7 +132,6 @@ def show_demos():
                 st.columns(2), ("Before (JPEG)", "After (WebP)"), urls, sizes):
             column.image(url, width="stretch")
             column.write(f"**{label}:** {size(n) if n else 'size unavailable'}")
-            column.link_button("View full size", url)
 
         note = f"Photo by {photographer} on Unsplash"
         if all(sizes):
