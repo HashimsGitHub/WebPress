@@ -1,6 +1,7 @@
 import io
 import zipfile
 from pathlib import Path
+from urllib.request import Request, urlopen
 
 import streamlit as st
 from PIL import Image, ImageOps, ImageSequence
@@ -99,6 +100,48 @@ def size(n):
     return f"{n / 1_048_576:.2f} MB" if n >= 1_048_576 else f"{n / 1024:.1f} KB"
 
 
+DEMO_URL = "https://aiwebcontent.blob.core.windows.net/webpress/"
+DEMOS = {  # photographer: file name without extension
+    "Aurora Wu": "aurora-wu-o_WT6J29u_o-unsplash",
+    "John Towner": "john-towner-3Kv48NS4WUU-unsplash",
+    "Kalen Emsley": "kalen-emsley-Bkci_8qcdvQ-unsplash",
+    "Luca Bravo": "luca-bravo-zAjdgNXsMeg-unsplash",
+    "Luca Micheli": "luca-micheli-ruWkmt3nU58-unsplash",
+}
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def remote_size(url):
+    """Read a file's size without downloading it."""
+    with urlopen(Request(url, method="HEAD"), timeout=10) as response:
+        return int(response.headers["Content-Length"])
+
+
+def show_demos():
+    st.divider()
+    st.subheader("Before and after")
+    st.write("Compare the same photos as JPEG and WebP.")
+    for photographer, stem in DEMOS.items():
+        urls = [f"{DEMO_URL}{stem}.{ext}" for ext in ("jpg", "webp")]
+        try:
+            sizes = [remote_size(url) for url in urls]
+        except Exception:
+            sizes = [None, None]  # still show the images
+
+        for column, label, url, n in zip(
+                st.columns(2), ("Before (JPEG)", "After (WebP)"), urls, sizes):
+            column.image(url, width="stretch")
+            column.write(f"**{label}:** {size(n) if n else 'size unavailable'}")
+            column.link_button("View full size", url)
+
+        note = f"Photo by {photographer} on Unsplash"
+        if all(sizes):
+            change = (sizes[1] - sizes[0]) / sizes[0]
+            word = "smaller" if change <= 0 else "larger"
+            note += f". The WebP file is {abs(change):.0%} {word}."
+        st.caption(note)
+
+
 st.set_page_config(page_title="WebPress", page_icon="🖼️")
 st.title("WebPress")
 st.write("High-quality WebP images for web apps, PWAs and static sites.")
@@ -159,3 +202,8 @@ if files:
             info.write(f"**{name}**")
             info.caption(f"{size(original)} to {size(len(webp))}")
             info.download_button("Download", webp, name, "image/webp", key=f"dl{i}")
+
+show_demos()
+
+st.divider()
+st.caption("Copyright 2026 - Hashim Hilal")
